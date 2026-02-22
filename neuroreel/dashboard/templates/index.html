@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeuroReel AI — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: { 900: '#0d0f14', 800: '#13161f', 700: '#1a1e2a', 600: '#222836' },
+            accent: { 500: '#6366f1', 400: '#818cf8', 600: '#4f46e5' },
+            emerald: { 500: '#10b981', 400: '#34d399' },
+            rose: { 500: '#f43f5e', 400: '#fb7185' }
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .gradient-text { background: linear-gradient(135deg, #818cf8 0%, #34d399 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .card-hover { transition: transform .15s ease, box-shadow .15s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 20px 40px -12px rgba(0,0,0,.4); }
+  </style>
+</head>
+<body class="bg-surface-900 text-gray-200 min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+    <!-- Header -->
+    <header class="mb-10">
+      <h1 class="text-3xl font-bold tracking-tight">
+        <span class="gradient-text">NeuroReel</span> AI
+      </h1>
+      <p class="text-gray-400 mt-1">Autonomous 3D short video pipeline — dashboard</p>
+    </header>
+
+    <!-- Latest run card -->
+    <section class="mb-8">
+      <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Latest run</h2>
+      <div id="latest-card" class="rounded-xl bg-surface-800 border border-surface-600 p-6 card-hover">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p id="latest-title" class="text-lg font-semibold text-white">—</p>
+            <p class="text-sm text-gray-400 mt-1">Status: <span id="latest-status" class="font-medium">—</span></p>
+            <p class="text-sm text-gray-400">Render time: <span id="latest-time">—</span>s</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="status-badge" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-surface-600 text-gray-300">—</span>
+            <a id="download-btn" href="#" class="hidden inline-flex items-center px-4 py-2 rounded-lg bg-accent-600 hover:bg-accent-500 text-white font-medium text-sm transition">Download</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Runs list -->
+    <section class="mb-8">
+      <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Recent runs</h2>
+      <div id="runs-list" class="space-y-3"></div>
+    </section>
+
+    <!-- Logs -->
+    <section>
+      <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Pipeline logs</h2>
+      <div class="rounded-xl bg-surface-800 border border-surface-600 overflow-hidden">
+        <pre id="logs" class="p-4 text-xs text-gray-300 font-mono overflow-x-auto max-h-80 overflow-y-auto whitespace-pre-wrap"></pre>
+        <div class="px-4 py-2 bg-surface-900 border-t border-surface-600 flex justify-end">
+          <button onclick="fetchLogs()" class="text-sm text-accent-400 hover:text-accent-300">Refresh</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API = '';
+
+    function setLatest(run) {
+      document.getElementById('latest-title').textContent = run.title || 'No runs yet';
+      document.getElementById('latest-status').textContent = run.status || '—';
+      document.getElementById('latest-time').textContent = run.render_time_sec ?? '—';
+      const badge = document.getElementById('status-badge');
+      if (run.status === 'Success') {
+        badge.textContent = 'Success';
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-emerald-500/20 text-emerald-400';
+      } else {
+        badge.textContent = run.status || 'Failed';
+        badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-rose-500/20 text-rose-400';
+      }
+      const downloadBtn = document.getElementById('download-btn');
+      if (run.video_path && run.run_id) {
+        downloadBtn.href = API + '/api/video/' + run.run_id;
+        downloadBtn.classList.remove('hidden');
+      } else {
+        downloadBtn.classList.add('hidden');
+      }
+    }
+
+    function renderRuns(runs) {
+      const el = document.getElementById('runs-list');
+      if (!runs.length) {
+        el.innerHTML = '<p class="text-gray-500 text-sm">No runs yet. Start the pipeline.</p>';
+        return;
+      }
+      el.innerHTML = runs.map(r => `
+        <div class="rounded-lg bg-surface-800 border border-surface-600 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="font-medium text-white">${escapeHtml(r.title)}</p>
+            <p class="text-xs text-gray-400">${r.run_id} · ${r.render_time_sec ?? 0}s · ${r.started_at ?? ''}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-xs ${r.status === 'Success' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">${escapeHtml(r.status)}</span>
+            ${r.video_path ? `<a href="${API}/api/video/${r.run_id}" class="text-xs text-accent-400 hover:underline">Download</a>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      const div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    async function fetchLogs() {
+      try {
+        const r = await fetch(API + '/api/logs?tail=200');
+        const d = await r.json();
+        document.getElementById('logs').textContent = (d.lines || []).join('\n') || 'No logs.';
+      } catch (e) {
+        document.getElementById('logs').textContent = 'Failed to load logs.';
+      }
+    }
+
+    async function load() {
+      try {
+        const r = await fetch(API + '/api/runs/latest');
+        const latest = await r.json();
+        setLatest(latest);
+      } catch (e) {
+        setLatest({ title: 'Error loading', status: '—', render_time_sec: 0 });
+      }
+      try {
+        const r = await fetch(API + '/api/runs');
+        const runs = await r.json();
+        renderRuns(runs);
+      } catch (e) {
+        document.getElementById('runs-list').innerHTML = '<p class="text-gray-500 text-sm">Could not load runs.</p>';
+      }
+      fetchLogs();
+    }
+
+    load();
+    setInterval(load, 15000);
+  </script>
+</body>
+</html>

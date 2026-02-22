@@ -1,0 +1,38 @@
+# NeuroReel AI — Render.com deployment
+# https://render.com/docs/blueprint-spec
+
+services:
+  # Web dashboard
+  - type: web
+    name: neuroreel-dashboard
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PYTHONPATH
+        value: /app
+    # Required for dashboard to see worker output: mount same disk on BOTH web and worker
+    # disk:
+    #   name: neuroreel-output
+    #   mountPath: /app/neuroreel/output
+    #   sizeGB: 5
+
+  # Background worker: runs pipeline on schedule (no manual trigger)
+  # Attach same disk as web (mountPath: /app/neuroreel/output) so dashboard shows runs
+  - type: worker
+    name: neuroreel-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PYTHONPATH
+        value: /app
+      - key: RUN_ONCE
+        value: "0"
+      - key: SCHEDULER_INTERVAL_HOURS
+        value: "6"
+    dockerCommand: python -m neuroreel.scheduler
+
+# Cron job alternative: trigger pipeline every 6 hours via Render Cron
+# In Render Dashboard: Cron Jobs -> Add -> Schedule "0 */6 * * *", Command: docker run ... python -m neuroreel.main
+# Or use worker above with SCHEDULER_INTERVAL_HOURS=6
