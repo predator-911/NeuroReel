@@ -84,7 +84,7 @@ Target: YouTube Shorts / TikTok / Reels audience."""
 
     prompt = f"""Generate exactly {count} viral 3D science short video ideas.
 Each idea: title (catchy), description (one sentence), hook (first 3 seconds line).
-Return JSON only: {"ideas": [{"title", "description", "hook"}, ...]}"""
+Return JSON only: {{"ideas": [{{"title": "...", "description": "...", "hook": "..."}}, ...]}}"""
 
     raw_text = _call_openrouter(prompt, system)
 
@@ -116,3 +116,4 @@ Return JSON only: {"ideas": [{"title", "description", "hook"}, ...]}"""
 
     logger.info("Generated %d ideas", len(out))
     return out[:count]
+
